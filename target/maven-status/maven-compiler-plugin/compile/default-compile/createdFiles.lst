@@ -1,4 +1,4 @@
 com\saif\ColumnFormatter\service\ExcelService.class
+com\saif\ColumnFormatter\dto\TextInputRequest.class
 com\saif\ColumnFormatter\controller\ExcelController.class
-com\saif\ColumnFormatter\service\ExcelService$1.class
 com\saif\ColumnFormatter\ColumnFormatterApplication.class

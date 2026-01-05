@@ -83,4 +83,47 @@ public class ExcelController {
         }
     }
 
+    @PostMapping("/format-text")
+    @ResponseBody
+    public ResponseEntity<?> formatText(@RequestBody com.saif.ColumnFormatter.dto.TextInputRequest request) {
+        try {
+            Map<String, Object> result = excelService.formatTextData(request.getText());
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/download/excel-text")
+    public ResponseEntity<Resource> downloadExcelFromText(
+            @RequestBody com.saif.ColumnFormatter.dto.TextInputRequest request) {
+        try {
+            byte[] excelBytes = excelService.generateExcelOutputFromText(request.getText());
+            ByteArrayResource resource = new ByteArrayResource(excelBytes);
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=formatted_meters.xlsx")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @PostMapping("/download/text-text")
+    public ResponseEntity<Resource> downloadTextFromText(
+            @RequestBody com.saif.ColumnFormatter.dto.TextInputRequest request) {
+        try {
+            String textContent = excelService.generateTextOutputFromText(request.getText());
+            ByteArrayResource resource = new ByteArrayResource(textContent.getBytes());
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=formatted_meters.txt")
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body(resource);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
 }

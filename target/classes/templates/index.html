@@ -15,9 +15,6 @@
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
             padding: 20px;
         }
 
@@ -26,8 +23,8 @@
             border-radius: 20px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             padding: 40px;
-            max-width: 800px;
-            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
         }
 
         h1 {
@@ -39,6 +36,43 @@
         .subtitle {
             color: #666;
             margin-bottom: 30px;
+        }
+
+        /* Tab Styles */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            color: #666;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
         }
 
         .upload-area {
@@ -77,6 +111,42 @@
         .column-selector {
             display: none;
             margin-bottom: 20px;
+        }
+
+        /* Text Input Styles */
+        .text-input-area {
+            margin-bottom: 20px;
+        }
+
+        .text-input-area label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        #pastedText {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            font-family: monospace;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        #pastedText:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .example-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+            font-style: italic;
         }
 
         label {
@@ -224,26 +294,45 @@
 <body>
 <div class="container">
     <h1>📊 Meter Number Formatter</h1>
-    <p class="subtitle">Upload your Excel file and format meter numbers with single quotes</p>
+    <p class="subtitle">Upload Excel file or paste meter numbers to format with single quotes</p>
 
-    <div class="upload-area" id="uploadArea">
-        <div class="icon">📁</div>
-        <h3>Click to upload or drag and drop</h3>
-        <p>Excel files (.xlsx, .xls)</p>
-        <input type="file" id="fileInput" accept=".xlsx,.xls">
+    <!-- Tabs -->
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('upload')">📁 Upload Excel</button>
+        <button class="tab" onclick="switchTab('paste')">📋 Paste Text</button>
     </div>
 
-    <div class="file-info" id="fileInfo">
-        <strong>Selected File:</strong> <span id="fileName"></span>
+    <!-- Upload Tab Content -->
+    <div id="uploadTab" class="tab-content active">
+        <div class="upload-area" id="uploadArea">
+            <div class="icon">📁</div>
+            <h3>Click to upload or drag and drop</h3>
+            <p>Excel files (.xlsx, .xls)</p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls">
+        </div>
+
+        <div class="file-info" id="fileInfo">
+            <strong>Selected File:</strong> <span id="fileName"></span>
+        </div>
+
+        <div class="column-selector" id="columnSelector">
+            <label for="columnSelect">Select Column to Format:</label>
+            <select id="columnSelect">
+                <option value="">-- Select a column --</option>
+            </select>
+            <br><br>
+            <button id="formatBtn">Format Data</button>
+        </div>
     </div>
 
-    <div class="column-selector" id="columnSelector">
-        <label for="columnSelect">Select Column to Format:</label>
-        <select id="columnSelect">
-            <option value="">-- Select a column --</option>
-        </select>
-        <br><br>
-        <button id="formatBtn">Format Data</button>
+    <!-- Paste Tab Content -->
+    <div id="pasteTab" class="tab-content">
+        <div class="text-input-area">
+            <label for="pastedText">Paste Meter Numbers Here:</label>
+            <textarea id="pastedText" placeholder="Paste your meter numbers here (one per line, or comma/space separated)..."></textarea>
+            <p class="example-text">Example: 12345, 67890, 11223 or one number per line</p>
+        </div>
+        <button id="formatTextBtn">Format Pasted Data</button>
     </div>
 
     <div class="loading" id="loading">
@@ -276,6 +365,7 @@
 
 <script>
     let selectedFile = null;
+    let currentMode = 'upload'; // 'upload' or 'paste'
 
     const uploadArea = document.getElementById('uploadArea');
     const fileInput = document.getElementById('fileInput');
@@ -284,9 +374,33 @@
     const columnSelector = document.getElementById('columnSelector');
     const columnSelect = document.getElementById('columnSelect');
     const formatBtn = document.getElementById('formatBtn');
+    const formatTextBtn = document.getElementById('formatTextBtn');
+    const pastedText = document.getElementById('pastedText');
     const loading = document.getElementById('loading');
     const error = document.getElementById('error');
     const results = document.getElementById('results');
+
+    // Tab switching
+    function switchTab(tab) {
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabs.forEach(t => t.classList.remove('active'));
+        tabContents.forEach(tc => tc.classList.remove('active'));
+
+        if (tab === 'upload') {
+            document.querySelector('.tab:first-child').classList.add('active');
+            document.getElementById('uploadTab').classList.add('active');
+            currentMode = 'upload';
+        } else {
+            document.querySelector('.tab:last-child').classList.add('active');
+            document.getElementById('pasteTab').classList.add('active');
+            currentMode = 'paste';
+        }
+
+        results.style.display = 'none';
+        error.style.display = 'none';
+    }
 
     uploadArea.addEventListener('click', () => fileInput.click());
 
@@ -382,16 +496,58 @@
                 return;
             }
 
-            document.getElementById('totalCount').textContent = data.total;
-            document.getElementById('formattedOutput').textContent = data.formatted;
-
-            results.style.display = 'block';
+            displayResults(data);
             loading.style.display = 'none';
         } catch (err) {
             showError('Error formatting data: ' + err.message);
             loading.style.display = 'none';
         }
     });
+
+    // Format pasted text
+    formatTextBtn.addEventListener('click', async () => {
+        const text = pastedText.value.trim();
+
+        if (!text) {
+            showError('Please paste some meter numbers');
+            return;
+        }
+
+        loading.style.display = 'block';
+        error.style.display = 'none';
+        results.style.display = 'none';
+
+        try {
+            const response = await fetch('/format-text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: text })
+
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                showError(data.error);
+                loading.style.display = 'none';
+                return;
+            }
+
+            displayResults(data);
+            loading.style.display = 'none';
+        } catch (err) {
+            showError('Error formatting data: ' + err.message);
+            loading.style.display = 'none';
+        }
+    });
+
+    function displayResults(data) {
+        document.getElementById('totalCount').textContent = data.total;
+        document.getElementById('formattedOutput').textContent = data.formatted;
+        results.style.display = 'block';
+    }
 
     document.getElementById('copyBtn').addEventListener('click', () => {
         const text = document.getElementById('formattedOutput').textContent;
@@ -401,31 +557,59 @@
     });
 
     document.getElementById('downloadExcelBtn').addEventListener('click', async () => {
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-        formData.append('column', columnSelect.value);
+        if (currentMode === 'upload') {
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('column', columnSelect.value);
 
-        const response = await fetch('/download/excel', {
-            method: 'POST',
-            body: formData
-        });
+            const response = await fetch('/download/excel', {
+                method: 'POST',
+                body: formData
+            });
 
-        const blob = await response.blob();
-        downloadFile(blob, 'formatted_meters.xlsx');
+            const blob = await response.blob();
+            downloadFile(blob, 'formatted_meters.xlsx');
+        } else {
+            const text = pastedText.value.trim();
+            const response = await fetch('/download/excel-text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: text })
+            });
+
+            const blob = await response.blob();
+            downloadFile(blob, 'formatted_meters.xlsx');
+        }
     });
 
     document.getElementById('downloadTextBtn').addEventListener('click', async () => {
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-        formData.append('column', columnSelect.value);
+        if (currentMode === 'upload') {
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('column', columnSelect.value);
 
-        const response = await fetch('/download/text', {
-            method: 'POST',
-            body: formData
-        });
+            const response = await fetch('/download/text', {
+                method: 'POST',
+                body: formData
+            });
 
-        const blob = await response.blob();
-        downloadFile(blob, 'formatted_meters.txt');
+            const blob = await response.blob();
+            downloadFile(blob, 'formatted_meters.txt');
+        } else {
+            const text = pastedText.value.trim();
+            const response = await fetch('/download/text-text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: text })
+            });
+
+            const blob = await response.blob();
+            downloadFile(blob, 'formatted_meters.txt');
+        }
     });
 
     function downloadFile(blob, filename) {

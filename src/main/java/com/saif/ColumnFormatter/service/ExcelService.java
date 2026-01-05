@@ -1,4 +1,5 @@
 package com.saif.ColumnFormatter.service;
+
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
@@ -8,14 +9,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ExcelService {
+    
+    private final DataFormatter dataFormatter = new DataFormatter();
+
     public List<String> getColumns(MultipartFile file) throws IOException {
         List<String> columns = new ArrayList<>();
 
         try (InputStream is = file.getInputStream();
-             Workbook workbook = new XSSFWorkbook(is)) {
+             Workbook workbook = WorkbookFactory.create(is)) {
 
             Sheet sheet = workbook.getSheetAt(0);
             Row headerRow = sheet.getRow(0);
@@ -35,6 +40,15 @@ public class ExcelService {
 
     public Map<String, Object> formatMeterNumbers(MultipartFile file, String columnName) throws IOException {
         List<String> meterNumbers = readMeterNumbers(file, columnName);
+        return formatData(meterNumbers);
+    }
+    
+    public Map<String, Object> formatTextData(String text) {
+        List<String> meterNumbers = parseText(text);
+        return formatData(meterNumbers);
+    }
+
+    private Map<String, Object> formatData(List<String> meterNumbers) {
         String formatted = formatWithQuotes(meterNumbers);
 
         Map<String, Object> result = new HashMap<>();
@@ -49,7 +63,7 @@ public class ExcelService {
         List<String> meterNumbers = new ArrayList<>();
 
         try (InputStream is = file.getInputStream();
-             Workbook workbook = new XSSFWorkbook(is)) {
+             Workbook workbook = WorkbookFactory.create(is)) {
 
             Sheet sheet = workbook.getSheetAt(0);
             Row headerRow = sheet.getRow(0);
@@ -76,8 +90,31 @@ public class ExcelService {
         return meterNumbers;
     }
 
+    public List<String> parseText(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return Collections.emptyList();
+        }
+        
+        // Split by newlines, commas, or spaces
+        String[] tokens = text.split("[,\\s\\n]+");
+        
+        return Arrays.stream(tokens)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
+    }
+
     public byte[] generateExcelOutput(MultipartFile file, String columnName) throws IOException {
         List<String> meterNumbers = readMeterNumbers(file, columnName);
+        return generateExcelFromList(meterNumbers);
+    }
+    
+    public byte[] generateExcelOutputFromText(String text) throws IOException {
+        List<String> meterNumbers = parseText(text);
+        return generateExcelFromList(meterNumbers);
+    }
+
+    private byte[] generateExcelFromList(List<String> meterNumbers) throws IOException {
         String formatted = formatWithQuotes(meterNumbers);
 
         try (Workbook workbook = new XSSFWorkbook();
@@ -132,6 +169,11 @@ public class ExcelService {
         List<String> meterNumbers = readMeterNumbers(file, columnName);
         return formatWithQuotes(meterNumbers);
     }
+    
+    public String generateTextOutputFromText(String text) {
+        List<String> meterNumbers = parseText(text);
+        return formatWithQuotes(meterNumbers);
+    }
 
     private String formatWithQuotes(List<String> meterNumbers) {
         StringBuilder sb = new StringBuilder();
@@ -145,6 +187,8 @@ public class ExcelService {
     }
 
     private int findColumnIndex(Row headerRow, String columnName) {
+        if (headerRow == null) return -1;
+        
         for (int i = 0; i < headerRow.getLastCellNum(); i++) {
             Cell cell = headerRow.getCell(i);
             String cellValue = getCellValueAsString(cell);
@@ -157,23 +201,7 @@ public class ExcelService {
 
     private String getCellValueAsString(Cell cell) {
         if (cell == null) return "";
-
-        switch (cell.getCellType()) {
-            case STRING:
-                return cell.getStringCellValue();
-            case NUMERIC:
-                double numValue = cell.getNumericCellValue();
-                if (numValue == (long) numValue) {
-                    return String.valueOf((long) numValue);
-                }
-                return String.valueOf(numValue);
-            case BOOLEAN:
-                return String.valueOf(cell.getBooleanCellValue());
-            case FORMULA:
-                return cell.getCellFormula();
-            default:
-                return "";
-        }
+        return dataFormatter.formatCellValue(cell);
     }
 
     private void createHeaderRow(Workbook workbook, Sheet sheet, String[] headers) {
